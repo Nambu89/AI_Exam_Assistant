@@ -8,9 +8,11 @@ authors = [{ name = "Fernando Prada", email = "fernando.prada@devoteam.com" }]
 
 dependencies = [
     # --- Microsoft Agent Framework (GA, unifies AutoGen + Semantic Kernel) ---
-    # Verified: v1.11.0 on PyPI (2026-07-10), MIT. `agent-framework` pulls the full stack;
-    # `agent-framework-foundry` is the slim core + Azure AI Foundry client.
-    "agent-framework>=1.11.0",
+    # Install only the core and integrations used here, not the all-integrations meta-package.
+    "agent-framework-core>=1.11.0,<1.12",
+    "agent-framework-openai>=1.11.0,<1.12",
+    "agent-framework-foundry>=1.10.3,<1.11",
+    "agent-framework-orchestrations>=1.0.1,<1.1",
 
     # --- Web API ---
     "fastapi>=0.115.0",
