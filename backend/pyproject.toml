@@ -2,7 +2,6 @@
 name = "ai-exam-assistant"
 version = "0.1.0"
 description = "Open-source multi-agent AI Exam Assistant built on Microsoft Agent Framework, Azure AI Foundry (Foundry IQ) and GraphRAG."
-readme = "../README.md"
 requires-python = ">=3.10,<3.13"
 license = { text = "MIT" }
 authors = [{ name = "Fernando Prada", email = "fernando.prada@devoteam.com" }]

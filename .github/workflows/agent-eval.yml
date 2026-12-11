@@ -29,8 +29,18 @@ permissions:
   pull-requests: write
 
 jobs:
+  evaluation-unconfigured:
+    name: Explain skipped evaluation
+    if: ${{ vars.AZURE_CLIENT_ID == '' || vars.AZURE_TENANT_ID == '' || vars.AZURE_SUBSCRIPTION_ID == '' || vars.FOUNDRY_PROJECT_ENDPOINT == '' || vars.AZURE_SEARCH_ENDPOINT == '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Explain missing Azure configuration
+        run: |
+          echo "Azure evaluation skipped: configure AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID, FOUNDRY_PROJECT_ENDPOINT, and AZURE_SEARCH_ENDPOINT repository variables."
+
   evaluate:
     name: Run agent evaluation harness
+    if: ${{ vars.AZURE_CLIENT_ID != '' && vars.AZURE_TENANT_ID != '' && vars.AZURE_SUBSCRIPTION_ID != '' && vars.FOUNDRY_PROJECT_ENDPOINT != '' && vars.AZURE_SEARCH_ENDPOINT != '' }}
     runs-on: ubuntu-latest
     environment: evaluation # optional: gate on a protected environment
     env:

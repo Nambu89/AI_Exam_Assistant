@@ -148,6 +148,11 @@ quality regresses. On PRs, `.github/workflows/agent-eval.yml` runs it against Az
 invoke Microsoft's official [`ai-agent-evals`](https://github.com/microsoft/ai-agent-evals) action
 (Intent Resolution, Task Adherence, Tool Call Accuracy…). Details: [`backend/evals/README.md`](backend/evals/README.md).
 
+The Azure evaluation is skipped unless the Actions repository variables `AZURE_CLIENT_ID`,
+`AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `FOUNDRY_PROJECT_ENDPOINT`, and `AZURE_SEARCH_ENDPOINT`
+are all set. Configure them under **Settings → Secrets and variables → Actions → Variables** and
+set up the OIDC federated credential described in the workflow to enable the gate.
+
 ---
 
 ## Project status & honesty
