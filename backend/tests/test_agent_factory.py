@@ -38,6 +38,16 @@ def provider_settings(monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "test-key")
 
 
+def test_default_model_names(monkeypatch):
+    for name in ("CHAT_MODEL", "ROUTER_MODEL", "REASONING_MODEL"):
+        monkeypatch.delenv(name, raising=False)
+    settings = Settings(_env_file=None)
+
+    assert settings.chat_model == "gemini-4-hydrogen"
+    assert settings.router_model == "gemini-3.5-flash-lite"
+    assert settings.reasoning_model == "gemini-4-carbon"
+
+
 def test_foundry_client(monkeypatch, provider_settings):
     monkeypatch.setenv("MODEL_PROVIDER", "foundry")
     credential = DefaultAzureCredential()
@@ -154,6 +164,36 @@ def test_openai_client(monkeypatch, provider_settings):
 
     assert client is not None
     constructor.assert_called_once_with(api_key="test-key", model="test-model")
+
+
+def test_gemini_client(monkeypatch):
+    monkeypatch.setenv("MODEL_PROVIDER", "gemini")
+    monkeypatch.setenv("GOOGLE_API_KEY", "test-google-key")
+    with patch.object(
+        agent_framework.openai,
+        "OpenAIChatCompletionClient",
+        wraps=agent_framework.openai.OpenAIChatCompletionClient,
+    ) as constructor:
+        client = _build_chat_client("test-model")
+
+    assert client is not None
+    constructor.assert_called_once_with(
+        base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
+        api_key="test-google-key",
+        model="test-model",
+    )
+
+
+@pytest.mark.parametrize("api_key", [None, "", "   "])
+def test_gemini_client_requires_api_key(monkeypatch, api_key):
+    monkeypatch.setenv("MODEL_PROVIDER", "gemini")
+    if api_key is None:
+        monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
+    else:
+        monkeypatch.setenv("GOOGLE_API_KEY", api_key)
+
+    with pytest.raises(ValueError, match="GOOGLE_API_KEY"):
+        _build_chat_client("test-model")
 
 
 def test_agent_fallback():

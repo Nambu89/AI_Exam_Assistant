@@ -7,8 +7,8 @@ Then index with the GraphRAG CLI:
     graphrag index --root backend/graphrag
 
 Cost tip: GraphRAG entity/relationship extraction is ~75% of indexing cost.
-``settings.yaml`` is configured to use the cheap ``ROUTER_MODEL`` (gpt-5-nano)
-for extraction and the ``CHAT_MODEL`` only for community reports.
+``settings.yaml`` configures Azure OpenAI deployments separately for extraction
+and community reports; the application model defaults do not change these.
 """
 
 from __future__ import annotations

@@ -1,6 +1,6 @@
 """Tutor agent — grounded conversational answers.
 
-Cloud mode: retrieves context (Foundry IQ / GraphRAG), then a GPT-5 agent answers
+Cloud mode: retrieves context (Foundry IQ / GraphRAG), then a model agent answers
 strictly from that context.
 Offline mode: extractive answer synthesised from the retrieved corpus sections —
 no LLM, still grounded and cited.

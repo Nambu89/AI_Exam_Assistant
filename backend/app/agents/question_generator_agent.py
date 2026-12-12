@@ -1,6 +1,6 @@
 """Question generator agent.
 
-Cloud mode: a GPT-5 agent writes MCQs grounded in retrieved context and returns
+Cloud mode: a model agent writes MCQs grounded in retrieved context and returns
 JSON. Any parsing/grounding failure falls back to the deterministic
 :mod:`app.agents.exam_builder` so the endpoint never returns garbage.
 Offline mode: uses the deterministic builder directly.

@@ -26,7 +26,7 @@ cd frontend && npm install && npm run build
   code paths that let the assistant invent facts.
 - **Keep Agent Framework imports in `app/clients/agent_factory.py`.** That's the
   single isolation point for SDK changes.
-- **Models: GPT-5 family only** (never GPT-4), EU Data Zone in Azure config.
+- **Models:** Gemini defaults can be overridden with provider-specific model or deployment names.
 - **Verify before you assert.** Cite Microsoft Learn / official docs (with dates)
   for any new API, SKU, or Azure resource type in your PR description.
 

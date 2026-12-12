@@ -1,6 +1,6 @@
 """Coordinator / router agent.
 
-Cloud mode: a cheap model (``gpt-5-nano``) classifies the message.
+Cloud mode: a cheap model (``gemini-3.5-flash-lite`` by default) classifies the message.
 Offline mode: deterministic keyword routing (also used as the fallback when the
 model returns something unexpected).
 """

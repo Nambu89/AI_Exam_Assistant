@@ -1,7 +1,7 @@
 """Validator agent — quality gate for generated questions.
 
 Offline mode: deterministic structural checks (always run).
-Cloud mode: additionally asks a GPT-5 agent whether the answer is supported by
+Cloud mode: additionally asks a model agent whether the answer is supported by
 the context and unambiguous.
 """
 

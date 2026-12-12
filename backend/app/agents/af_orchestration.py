@@ -31,7 +31,7 @@ def _require_cloud() -> None:
     if get_settings().model_provider == ModelProvider.LOCAL:
         raise RuntimeError(
             "Native Agent Framework orchestration requires a cloud provider "
-            "(MODEL_PROVIDER=foundry|azure_openai|openai)."
+            "(MODEL_PROVIDER=foundry|azure_openai|openai|gemini)."
         )
 
 
