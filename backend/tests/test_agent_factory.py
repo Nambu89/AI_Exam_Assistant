@@ -2,21 +2,27 @@
 
 from __future__ import annotations
 
+import os
 from unittest.mock import Mock, patch
 
 import agent_framework
 import agent_framework.foundry
 import agent_framework.openai
+import httpx
 import pytest
+from azure.core.credentials import AccessToken
 from azure.identity import DefaultAzureCredential
+from openai import AsyncAzureOpenAI
 
-from app.clients.agent_factory import _agent_from_client, _build_chat_client
-from app.config import get_settings
+with patch("dotenv.load_dotenv"):
+    from app.clients.agent_factory import _agent_from_client, _build_chat_client
+    from app.config import Settings, get_settings
 
 
 @pytest.fixture(autouse=True)
-def clear_settings_cache():
+def clear_settings_cache(monkeypatch):
     get_settings.cache_clear()
+    monkeypatch.setattr("app.clients.agent_factory.get_settings", lambda: Settings(_env_file=None))
     yield
     get_settings.cache_clear()
 
@@ -51,11 +57,11 @@ def test_foundry_client(monkeypatch, provider_settings):
     )
 
 
-@pytest.mark.parametrize("use_api_key", [False, True])
-def test_azure_openai_client(monkeypatch, provider_settings, use_api_key):
+@pytest.mark.parametrize("api_key", [None, "", "   ", "test-key"])
+def test_azure_openai_client(monkeypatch, provider_settings, api_key):
     monkeypatch.setenv("MODEL_PROVIDER", "azure_openai")
-    if use_api_key:
-        monkeypatch.setenv("AZURE_OPENAI_API_KEY", "test-key")
+    if api_key is not None:
+        monkeypatch.setenv("AZURE_OPENAI_API_KEY", api_key)
     credential = DefaultAzureCredential()
     with (
         patch("azure.identity.DefaultAzureCredential", return_value=credential) as credential_cls,
@@ -68,14 +74,51 @@ def test_azure_openai_client(monkeypatch, provider_settings, use_api_key):
         client = _build_chat_client("test-model")
 
     assert client is not None
-    auth = {"api_key": "test-key"} if use_api_key else {"credential": credential}
-    constructor.assert_called_once_with(
-        azure_endpoint="https://example.test",
-        api_version="2024-10-21",
-        model="test-model",
-        **auth,
-    )
-    assert credential_cls.call_count == (0 if use_api_key else 1)
+    if api_key == "test-key":
+        constructor.assert_called_once_with(
+            azure_endpoint="https://example.test",
+            api_version="2024-10-21",
+            model="test-model",
+            api_key="test-key",
+        )
+    else:
+        constructor.assert_called_once()
+        assert constructor.call_args.kwargs["model"] == "test-model"
+        assert isinstance(constructor.call_args.kwargs["async_client"], AsyncAzureOpenAI)
+    assert credential_cls.call_count == (1 if api_key != "test-key" else 0)
+    assert os.environ.get("AZURE_OPENAI_API_KEY") == api_key
+
+
+async def test_azure_credential_request(monkeypatch, provider_settings):
+    monkeypatch.setenv("MODEL_PROVIDER", "azure_openai")
+    monkeypatch.setenv("AZURE_OPENAI_API_KEY", "")
+    credential = Mock(spec=["get_token"])
+    credential.get_token.return_value = AccessToken("test-token", 4102444800)
+    requests = []
+
+    def respond(request):
+        requests.append(request)
+        return httpx.Response(
+            200, json={"id": "test", "choices": [], "created": 0, "model": "test"}
+        )
+
+    with (
+        patch("azure.identity.DefaultAzureCredential", return_value=credential),
+        patch(
+            "openai.AsyncAzureOpenAI",
+            side_effect=lambda **kwargs: AsyncAzureOpenAI(
+                **kwargs, http_client=httpx.AsyncClient(transport=httpx.MockTransport(respond))
+            ),
+        ),
+    ):
+        client = _build_chat_client("test-model")
+        await client.client.chat.completions.create(model="test-model", messages=[])
+
+    expected_auth = "Bearer " + credential.get_token.return_value.token
+    assert requests[0].headers["authorization"] == expected_auth
+    assert "api-key" not in requests[0].headers
+    assert requests[0].url.path == "/openai/deployments/test-model/chat/completions"
+    assert requests[0].url.params["api-version"] == "2024-10-21"
 
 
 def test_openai_client(monkeypatch, provider_settings):
