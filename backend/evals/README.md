@@ -32,13 +32,13 @@ the **pure functions in `metrics.py`**:
 
 | Metric | What it measures | Formula (all in `[0, 1]`) |
 | --- | --- | --- |
-| `groundedness_lexical` | Is what the agent said *supported* by trusted text? (precision) | `|content(answer) ∩ content(reference)| / |content(answer)|`, where `reference` = retrieved source text **and** the gold `ground_truth`, and `content(x)` is the set of non-stopword tokens of `x`. |
+| `groundedness_lexical` | Is what the agent said *supported* by trusted text? (precision) | `|content(answer) ∩ content(reference)| / |content(answer)|`, where `reference` = retrieved `context` (falling back to source labels + `ground_truth` if no context is exposed), and `content(x)` is the set of non-stopword tokens of `x`. |
 | `keyword_recall` | Did the agent cover the expected points? (recall) | `|keywords(ground_truth) ∩ content(answer)| / |keywords(ground_truth)|` |
 | `has_sources` | Did the agent cite at least one source? | `len(res.sources) > 0` |
 
 **Item passes** iff `groundedness_lexical ≥ --min-groundedness` **AND** `has_sources`.
 
-**Gate passes** iff `pass_rate ≥ --min-pass-rate` **AND** `mean groundedness ≥ --min-groundedness`.
+**Gate passes** iff `pass_rate ≥ --min-pass-rate` **AND** `mean groundedness ≥ --min-groundedness` **AND** `mean keyword recall ≥ --min-mean-recall`.
 That decision is the process exit code: `0` = gate green, `1` = gate red.
 
 The metrics are intentionally lexical: cheap, reproducible, and impossible to

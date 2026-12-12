@@ -24,6 +24,7 @@ class TutorAnswer:
     sources: list[str]
     mode: SearchMode
     backend: str
+    context: str = ""
 
 
 def _extractive_answer(question: str, result: RetrievalResult) -> str:
@@ -68,5 +69,9 @@ class TutorAgent:
             text = run.text
 
         return TutorAnswer(
-            text=text, sources=result.sources, mode=result.mode, backend=result.backend
+            text=text,
+            sources=result.sources,
+            mode=result.mode,
+            backend=result.backend,
+            context=result.context,
         )
