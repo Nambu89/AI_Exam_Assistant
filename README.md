@@ -123,7 +123,7 @@ co-occurrence graph — so every screen works with **no model calls**.
 Run the tests and the evaluation gate:
 
 ```bash
-cd backend && pytest                                   # 33 offline tests
+cd backend && pytest                                   # offline backend test suite
 python evals/run_eval.py --gold ../data/eval/gold_qa.jsonl --out report.json
 ```
 
@@ -161,8 +161,9 @@ set up the OIDC federated credential described in the workflow to enable the gat
 
 ## Project status & honesty
 
-This repo was built and **verified in offline mode** (33 backend tests + the evaluation gate pass;
-`az bicep build` is clean). The **Azure cloud path is written to the verified July-2026 APIs but
+This repo was built and **verified in offline mode** (the backend test suite passes, but the
+evaluation gate currently fails its quality thresholds; `az bicep build` is clean). The **Azure
+cloud path is written to the verified July-2026 APIs but
 has not been run end-to-end against a live Foundry resource here** — treat the cloud code as a
 faithful, well-isolated reference to validate against your subscription. Two API surface details in
 Agent Framework 1.11 were still stabilising at build time and are isolated in

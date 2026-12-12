@@ -45,6 +45,9 @@ jobs:
       - name: Pytest (offline)
         run: pytest backend -q
 
+      - name: Agent evaluation (offline)
+        run: python backend/evals/run_eval.py --gold data/eval/gold_qa.jsonl --out eval-report.json
+
   frontend:
     name: Frontend (build)
     runs-on: ubuntu-latest
