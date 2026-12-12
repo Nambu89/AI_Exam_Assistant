@@ -61,6 +61,7 @@ log = logging.getLogger("eval")
 
 DEFAULT_MIN_GROUNDEDNESS = 0.6
 DEFAULT_MIN_PASS_RATE = 0.7
+DEFAULT_MIN_MEAN_RECALL = 0.55
 DEFAULT_JUDGE_MODEL = "gpt-5-mini"
 
 
@@ -75,6 +76,7 @@ class ItemResult:
     type: str
     ground_truth: str
     answer: str = ""
+    context: str = ""
     sources: list[str] = field(default_factory=list)
     agent_used: str = ""
     route: str = ""
@@ -214,6 +216,7 @@ async def run_offline(
         try:
             res = await orch.chat(message=item.question, mode=mode)
             item.answer = str(getattr(res, "response", "") or "")
+            item.context = str(getattr(res, "context", "") or "")
             raw_sources = getattr(res, "sources", None) or []
             item.sources = [str(s) for s in raw_sources]
             item.agent_used = str(getattr(res, "agent_used", "") or "")
@@ -221,9 +224,10 @@ async def run_offline(
             item.mode = str(getattr(res, "mode", mode) or "")
 
             reference = _extract_source_texts(res)
-            # Ground against retrieved evidence AND the gold answer, so a correct
-            # answer is credited even when the backend returns few/no sources.
-            reference.append(item.ground_truth)
+            # Ground strictly against retrieved context when exposed; fall back to
+            # gold text only for backends that return labels without evidence text.
+            if not item.context:
+                reference.append(item.ground_truth)
 
             item.groundedness_lexical = groundedness_lexical(item.answer, reference)
             item.keyword_recall = keyword_recall(item.answer, item.ground_truth)
@@ -318,7 +322,11 @@ def maybe_run_azure(
     for item in results:
         if item.error or not item.answer:
             continue
-        context = "\n\n".join([*item.sources, item.ground_truth]) or item.ground_truth
+        context = (
+            item.context
+            or "\n\n".join([*item.sources, item.ground_truth])
+            or item.ground_truth
+        )
         scores: dict[str, Any] = {}
         try:
             scores["groundedness"] = groundedness(
@@ -353,6 +361,7 @@ def aggregate(
     results: list[ItemResult],
     min_groundedness: float,
     min_pass_rate: float,
+    min_mean_recall: float = DEFAULT_MIN_MEAN_RECALL,
 ) -> dict[str, Any]:
     n = len(results)
     passed = sum(1 for r in results if r.passed)
@@ -376,6 +385,7 @@ def aggregate(
     gate_pass = (
         pass_rate >= min_pass_rate
         and agg["mean_groundedness_lexical"] >= min_groundedness
+        and agg["mean_keyword_recall"] >= min_mean_recall
     )
     return {"aggregate": agg, "gate_pass": gate_pass}
 
@@ -420,8 +430,11 @@ def markdown_summary(report: dict[str, Any]) -> str:
         f"| Mean groundedness (lexical) | {agg['mean_groundedness_lexical']:.3f} "
         f"| ≥ {th['min_groundedness']:.2f} |"
     )
+    min_recall_str = (
+        f"≥ {th['min_mean_recall']:.2f}" if "min_mean_recall" in th else "—"
+    )
     lines.append(
-        f"| Mean keyword recall | {agg['mean_keyword_recall']:.3f} | — |"
+        f"| Mean keyword recall | {agg['mean_keyword_recall']:.3f} | {min_recall_str} |"
     )
     lines.append(
         f"| Sources coverage | {agg['sources_coverage']:.0%} | — |"
@@ -483,6 +496,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Minimum fraction of items that must pass for the gate to pass.",
     )
     p.add_argument(
+        "--min-mean-recall", type=float, default=DEFAULT_MIN_MEAN_RECALL,
+        help="Minimum mean keyword recall across the gold set for the gate to pass.",
+    )
+    p.add_argument(
         "--judge-model", type=str, default=os.getenv("JUDGE_MODEL", DEFAULT_JUDGE_MODEL),
         help="Azure judge deployment name (Microsoft recommends gpt-5-mini).",
     )
@@ -509,6 +526,7 @@ def main(argv: list[str] | None = None) -> int:
     thresholds = {
         "min_groundedness": args.min_groundedness,
         "min_pass_rate": args.min_pass_rate,
+        "min_mean_recall": args.min_mean_recall,
     }
 
     try:
@@ -542,7 +560,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.mode == "azure":
         azure_status = maybe_run_azure(results, args.judge_model)
 
-    agg = aggregate(results, args.min_groundedness, args.min_pass_rate)
+    agg = aggregate(
+        results, args.min_groundedness, args.min_pass_rate, args.min_mean_recall
+    )
     report = build_report(
         results, thresholds, agg, azure_status, time.time() - started
     )

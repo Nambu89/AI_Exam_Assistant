@@ -7,6 +7,7 @@ test suite (``pytest backend``) and protect the CI gate itself from regressing.
 from __future__ import annotations
 
 import math
+from types import SimpleNamespace
 
 import pytest
 
@@ -17,6 +18,7 @@ from evals.metrics import (
     keyword_recall,
     tokenize,
 )
+from evals.run_eval import ItemResult, _extract_source_texts, aggregate
 
 # --------------------------------------------------------------------------- #
 # tokenize / content_tokens
@@ -140,6 +142,32 @@ def test_keyword_recall_in_unit_interval():
     val = keyword_recall("partial answer", "several important expected keywords here")
     assert 0.0 <= val <= 1.0
     assert not math.isnan(val)
+
+
+# --------------------------------------------------------------------------- #
+# run_eval gate helpers
+# --------------------------------------------------------------------------- #
+
+def test_extract_source_texts_reads_context_and_sources():
+    res = SimpleNamespace(context="Vertical scaling adds CPU", sources=["az-900/01.md"])
+    assert _extract_source_texts(res) == ["Vertical scaling adds CPU", "az-900/01.md"]
+
+
+def test_aggregate_enforces_min_mean_recall():
+    items = [
+        ItemResult(
+            question="q",
+            topic="t",
+            type="local",
+            ground_truth="gt",
+            groundedness_lexical=0.95,
+            keyword_recall=0.20,
+            has_sources=True,
+            passed=True,
+        )
+    ]
+    assert aggregate(items, 0.6, 0.7, min_mean_recall=0.55)["gate_pass"] is False
+    assert aggregate(items, 0.6, 0.7, min_mean_recall=0.15)["gate_pass"] is True
 
 
 if __name__ == "__main__":  # pragma: no cover

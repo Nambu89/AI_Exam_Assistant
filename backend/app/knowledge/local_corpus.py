@@ -2,7 +2,7 @@
 
 This is what powers *offline mode*: no LLM, no vector store, no Azure. It splits
 each corpus file into heading-delimited sections and ranks them against the
-query with a small TF-IDF-ish keyword score. It is intentionally simple — its
+query with a compact BM25 keyword score. It is intentionally simple — its
 job is to make "clone and run" work and to give the test-suite a deterministic
 grounding source, not to compete with GraphRAG or Foundry IQ.
 """
@@ -60,11 +60,13 @@ class LocalCorpusRetriever:
         self._root = root or corpus_dir()
         self._chunks: list[RetrievedChunk] = []
         self._df: Counter[str] = Counter()
+        self._avgdl: float = 0.0
         self._loaded = False
 
     def _ensure_loaded(self) -> None:
         if self._loaded:
             return
+        total_len = 0
         for md in sorted(self._root.rglob("*.md")):
             if md.name.lower() == "readme.md":
                 continue
@@ -72,22 +74,32 @@ class LocalCorpusRetriever:
             text = md.read_text(encoding="utf-8")
             for heading, body in _split_sections(text, rel):
                 source = f"{rel}#{heading}"
-                self._chunks.append(RetrievedChunk(text=f"## {heading}\n{body}", source=source))
-                for term in set(_tokenize(body)):
+                chunk_text = f"## {heading}\n{body}"
+                self._chunks.append(RetrievedChunk(text=chunk_text, source=source))
+                tokens = _tokenize(chunk_text)
+                total_len += len(tokens)
+                for term in set(tokens):
                     self._df[term] += 1
+        self._avgdl = total_len / len(self._chunks) if self._chunks else 0.0
         self._loaded = True
 
     def _score(self, query_terms: list[str], chunk: RetrievedChunk) -> float:
-        n_docs = max(len(self._chunks), 1)
         tokens = _tokenize(chunk.text)
         if not tokens:
             return 0.0
+        n_docs = max(len(self._chunks), 1)
+        avgdl = self._avgdl or float(len(tokens))
         tf = Counter(tokens)
+        dl = len(tokens)
+        k1, b = 1.5, 0.75
         score = 0.0
-        for term in query_terms:
-            if term in tf:
-                idf = math.log((n_docs + 1) / (self._df.get(term, 0) + 1)) + 1.0
-                score += (tf[term] / len(tokens)) * idf
+        for term in set(query_terms):
+            freq = tf.get(term, 0)
+            if not freq:
+                continue
+            df = self._df.get(term, 0)
+            idf = math.log((n_docs - df + 0.5) / (df + 0.5) + 1.0)
+            score += idf * (freq * (k1 + 1.0)) / (freq + k1 * (1.0 - b + b * dl / avgdl))
         return score
 
     async def search(self, query: str, mode: SearchMode = SearchMode.DRIFT) -> RetrievalResult:

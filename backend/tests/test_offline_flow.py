@@ -49,12 +49,24 @@ async def test_retriever_offline_grounds():
 
 
 @pytest.mark.asyncio
+async def test_retriever_bm25_ranks_matching_section_over_short_partial_match():
+    result = await get_retriever().search(
+        "What is the difference between vertical scaling and horizontal scaling?",
+        SearchMode.DRIFT,
+    )
+    assert result.chunks
+    assert result.chunks[0].source.startswith("az-900/01-cloud-concepts.md#")
+
+
+@pytest.mark.asyncio
 async def test_orchestrator_chat_tutor():
     orch = Orchestrator()
     res = await orch.chat("What is the shared responsibility model?")
     assert res.response
     assert res.route in ("tutor", "exam", "analytics")
     assert res.agent_used
+    assert res.sources
+    assert res.context
 
 
 @pytest.mark.asyncio

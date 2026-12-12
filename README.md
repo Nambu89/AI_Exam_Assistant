@@ -161,8 +161,8 @@ set up the OIDC federated credential described in the workflow to enable the gat
 
 ## Project status & honesty
 
-This repo was built and **verified in offline mode** (the backend test suite passes, but the
-evaluation gate currently fails its quality thresholds; `az bicep build` is clean). The **Azure
+This repo was built and **verified in offline mode** (the backend test suite and the offline
+evaluation gate pass in CI; `az bicep build` is clean). The **Azure
 cloud path is written to the verified July-2026 APIs but
 has not been run end-to-end against a live Foundry resource here** — treat the cloud code as a
 faithful, well-isolated reference to validate against your subscription. Two API surface details in

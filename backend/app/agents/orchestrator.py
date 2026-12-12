@@ -40,6 +40,7 @@ class ChatResult:
     mode: str
     sources: list[str] = field(default_factory=list)
     session_id: str = ""
+    context: str = ""
 
 
 class Orchestrator:
@@ -100,6 +101,7 @@ class Orchestrator:
             mode=answer.mode.value,
             sources=answer.sources,
             session_id=session_id,
+            context=answer.context,
         )
 
     # ---- Exam ----
