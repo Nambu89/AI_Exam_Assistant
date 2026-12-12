@@ -9,9 +9,9 @@ surface see [docs/API.md](docs/API.md); for setup see the [README](README.md).
    the study corpus and carries its sources. Agents are instructed to abstain
    when the context doesn't support an answer; question generation validates the
    correct answer against the source before it is served.
-2. **Runs offline, scales to Azure.** A single `MODEL_PROVIDER` switch flips the
+2. **Runs offline, supports cloud providers.** A single `MODEL_PROVIDER` switch flips the
    app between a credential-free local mode (for a first run, for CI, and for
-   contributors without a subscription) and full Azure AI Foundry. The agent
+   contributors without a subscription), Gemini, and Azure AI Foundry. The agent
    graph, the API and the tests are identical across modes.
 3. **Isolate the fast-moving bits.** Anything version-sensitive in the Microsoft
    Agent Framework lives behind one factory module, so SDK churn touches one file.
@@ -34,7 +34,7 @@ surface see [docs/API.md](docs/API.md); for setup see the [README](README.md).
 ## The multi-agent flow
 
 ```
-user → guardrails → Coordinator (gpt-5-nano) ─┬─ tutor      → retrieve → answer (grounded, cited)
+user → guardrails → Coordinator (router model) ─┬─ tutor      → retrieve → answer (grounded, cited)
                                               ├─ exam       → QuestionGenerator → Validator → grade
                                               └─ analytics  → weak-topic detection → study plan
 ```
@@ -80,8 +80,9 @@ GraphRAG isn't a managed permission-aware service. We use both.
 ### Cost control
 
 GraphRAG entity extraction is ~75% of indexing cost, so `settings.yaml` points
-extraction at the cheap `gpt-5-nano` deployment and reserves `gpt-5.4-mini` for
-community reports and answers.
+extraction at a cheaper Azure OpenAI deployment and reserves the main deployment
+for community reports and answers. These deployments are configured separately
+from the application model defaults.
 
 ## Offline mode: how it stays honest
 
@@ -102,7 +103,7 @@ offline demo trustworthy and the eval gate meaningful without a model.
 deterministic, offline metrics (lexical groundedness, keyword recall, source
 coverage) with a pass/fail gate. With `--mode azure` it additionally runs the
 `azure-ai-evaluation` evaluators (Groundedness, Relevance, Intent Resolution)
-using `gpt-5-mini` as judge — Microsoft's documented recommendation. CI wires the
+using an Azure OpenAI judge deployment. CI wires the
 gate into `.github/workflows/agent-eval.yml`.
 
 ## Security & governance
@@ -132,4 +133,5 @@ public + managed-identity setup (e.g. when you lack networking quota). See
   the library directly.
 - **Foundry IQ** partially GA (Search REST API `2026-04-01`); some features
   (document-level permissions, answer synthesis) remained preview.
-- Models: **GPT-5 family**, EU Data Zone. Never the GPT-4 family.
+- Models: Gemini defaults for tutor, routing, and deep reasoning. Azure providers
+  require their own deployment names. The Gemini API has no EU data residency guarantee.

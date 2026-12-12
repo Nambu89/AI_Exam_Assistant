@@ -31,6 +31,8 @@ from typing import Any, Protocol, runtime_checkable
 
 from app.config import ModelProvider, get_settings
 
+GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
+
 # Type of an offline responder: (prompt) -> str, sync or async.
 OfflineFn = Callable[[str], "str | Awaitable[str]"]
 
@@ -129,6 +131,15 @@ def _build_chat_client(model: str) -> Any:
         from agent_framework.openai import OpenAIChatClient  # type: ignore
 
         return OpenAIChatClient(api_key=settings.openai_api_key, model=model)
+
+    if provider == ModelProvider.GEMINI:
+        if not settings.google_api_key.strip():
+            raise ValueError("GOOGLE_API_KEY is required when MODEL_PROVIDER=gemini")
+        from agent_framework.openai import OpenAIChatCompletionClient  # type: ignore
+
+        return OpenAIChatCompletionClient(
+            base_url=GEMINI_BASE_URL, api_key=settings.google_api_key, model=model
+        )
 
     raise RuntimeError(f"No chat client for provider {provider!r}")
 

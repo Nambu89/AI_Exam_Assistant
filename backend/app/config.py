@@ -1,11 +1,12 @@
 """Central configuration.
 
-The app runs in two modes, selected by ``MODEL_PROVIDER``:
+The app's model provider is selected by ``MODEL_PROVIDER``:
 
 * ``local``       — no Azure required. Uses a deterministic echo client so the
                     full agent graph, API and tests run offline. Great for a
                     first clone-and-run experience and for CI.
-* ``openai``      — OpenAI-hosted GPT-5 family (needs ``OPENAI_API_KEY``).
+* ``openai``      — OpenAI-hosted models (needs ``OPENAI_API_KEY``).
+* ``gemini``      — Google Gemini (needs ``GOOGLE_API_KEY``).
 * ``azure_openai``— Azure OpenAI deployment (key or Entra credential).
 * ``foundry``     — Azure AI Foundry project (Hosted Agents + Foundry IQ),
                     authenticated with a Microsoft Entra credential.
@@ -39,6 +40,7 @@ REPO_ROOT = _BACKEND_ROOT.parent
 class ModelProvider(str, Enum):
     LOCAL = "local"
     OPENAI = "openai"
+    GEMINI = "gemini"
     AZURE_OPENAI = "azure_openai"
     FOUNDRY = "foundry"
 
@@ -70,19 +72,22 @@ class Settings(BaseSettings):
     model_provider: ModelProvider = Field(default=ModelProvider.LOCAL)
     knowledge_backend: KnowledgeBackend = Field(default=KnowledgeBackend.AUTO)
 
-    # --- Model deployments (GPT-5 family; never GPT-4, per project policy) ---
+    # --- Model names (deployment names for Azure OpenAI and Foundry) ---
     # Tutor / general reasoning.
-    chat_model: str = Field(default="gpt-5.4-mini")
-    # Cheap classification / routing (coordinator) and GraphRAG entity extraction.
-    router_model: str = Field(default="gpt-5-nano")
+    chat_model: str = Field(default="gemini-4-hydrogen")
+    # Cheap classification / routing (coordinator).
+    router_model: str = Field(default="gemini-3.5-flash-lite")
     # Deep reasoning: essay correction, hard-question validation.
-    reasoning_model: str = Field(default="gpt-5.5")
+    reasoning_model: str = Field(default="gemini-4-carbon")
     # Judge model for evaluations (Microsoft's documented recommendation).
     judge_model: str = Field(default="gpt-5-mini")
     embedding_model: str = Field(default="text-embedding-3-large")
 
     # --- OpenAI provider ---
     openai_api_key: str = Field(default="")
+
+    # --- Gemini provider ---
+    google_api_key: str = Field(default="")
 
     # --- Azure OpenAI provider ---
     azure_openai_endpoint: str = Field(default="")
