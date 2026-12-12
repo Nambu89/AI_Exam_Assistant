@@ -7,23 +7,26 @@ model returns something unexpected).
 
 from __future__ import annotations
 
+import re
+
 from app.agents.prompts import COORDINATOR
 from app.clients.agent_factory import make_agent
 from app.config import get_settings
 
 VALID_ROUTES = ("tutor", "exam", "analytics")
 
-_EXAM_KW = ("exam", "test", "quiz", "practice", "question", "practise")
-_ANALYTICS_KW = (
-    "progress", "weak", "improve", "recommend", "advice", "statistic", "score", "how am i",
+_KEYWORDS = re.compile(
+    r"\b(?:(?P<exam>exams?|tests?|quiz(?:zes)?|practi[cs]e|questions)"
+    r"|(?P<analytics>progress|weak|improve|recommend|advice|statistics?|scores?|how am i))\b",
+    re.IGNORECASE,
 )
 
 
 def keyword_route(message: str) -> str:
-    m = message.lower()
-    if any(k in m for k in _EXAM_KW):
+    matches = {match.lastgroup for match in _KEYWORDS.finditer(message)}
+    if "exam" in matches:
         return "exam"
-    if any(k in m for k in _ANALYTICS_KW):
+    if "analytics" in matches:
         return "analytics"
     return "tutor"
 
@@ -41,5 +44,5 @@ class CoordinatorAgent:
     async def route(self, message: str) -> str:
         result = await self._agent.run(message)
         route = result.text.strip().lower().replace(".", "").replace(",", "")
-        route = route.split()[0] if route else "tutor"
+        route = route.split()[0] if route else ""
         return route if route in VALID_ROUTES else keyword_route(message)
