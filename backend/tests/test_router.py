@@ -15,8 +15,13 @@ from app.agents.router import CoordinatorAgent, keyword_route
         ("Give me a test", "exam"),
         ("Start a quiz", "exam"),
         ("I want to practice", "exam"),
-        ("Ask a question", "exam"),
+        ("Ask a question", "tutor"),
+        ("Ask me 5 questions about storage", "exam"),
         ("I want to practise", "exam"),
+        ("Give me a practice test", "exam"),
+        ("Quiz me on networking", "exam"),
+        ("Prepare exams", "exam"),
+        ("Give me tests and quizzes", "exam"),
         ("Show my progress", "analytics"),
         ("What are my weak topics?", "analytics"),
         ("How can I improve?", "analytics"),
@@ -29,8 +34,9 @@ from app.agents.router import CoordinatorAgent, keyword_route
         ("START A QuIz", "exam"),
         ("MY PROGRESS", "analytics"),
         ("Show my score on the exam", "exam"),
-        ("What is the latest Azure service?", "exam"),
-        ("I have a question about IaaS", "exam"),
+        ("What is the latest Azure service?", "tutor"),
+        ("I have a question about IaaS", "tutor"),
+        ("Explain a recommendation engine", "tutor"),
     ],
 )
 def test_keyword_route(message, expected):
@@ -42,7 +48,9 @@ def test_keyword_route(message, expected):
     ("answer", "message", "expected"),
     [
         ("  Exam.  ", "Explain storage", "exam"),
-        ("   ", "Start an exam", "tutor"),
+        ("   ", "Start an exam", "exam"),
+        ("", "Show my progress", "analytics"),
+        ("...", "Explain storage", "tutor"),
         ("unknown", "Show my progress", "analytics"),
     ],
 )
