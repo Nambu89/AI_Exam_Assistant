@@ -66,28 +66,34 @@ async function streamFromServer(
   const decoder = new TextDecoder();
   let buffer = "";
 
+  function dispatchFrame(frame: string): void {
+    for (const line of frame.split("\n")) {
+      const trimmed = line.trimStart();
+      if (!trimmed.startsWith("data:")) continue;
+      const payload = trimmed.slice(5).trim();
+      if (!payload) continue;
+      try {
+        dispatch(JSON.parse(payload) as ChatStreamEvent, cb);
+      } catch {
+        /* ignore keep-alive / malformed frames */
+      }
+    }
+  }
+
   while (true) {
     const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
+    buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
 
     // SSE frames are separated by a blank line.
-    let sep: number = buffer.indexOf("\n\n");
-    while (sep !== -1) {
-      const frame = buffer.slice(0, sep);
-      buffer = buffer.slice(sep + 2);
-      for (const line of frame.split("\n")) {
-        const trimmed = line.trimStart();
-        if (!trimmed.startsWith("data:")) continue;
-        const payload = trimmed.slice(5).trim();
-        if (!payload) continue;
-        try {
-          dispatch(JSON.parse(payload) as ChatStreamEvent, cb);
-        } catch {
-          /* ignore keep-alive / malformed frames */
-        }
-      }
-      sep = buffer.indexOf("\n\n");
+    let separator = /\r?\n\r?\n/.exec(buffer);
+    while (separator) {
+      dispatchFrame(buffer.slice(0, separator.index));
+      buffer = buffer.slice(separator.index + separator[0].length);
+      separator = /\r?\n\r?\n/.exec(buffer);
+    }
+    if (done) {
+      dispatchFrame(buffer);
+      break;
     }
   }
 }
