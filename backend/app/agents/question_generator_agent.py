@@ -50,8 +50,18 @@ class QuestionGeneratorAgent:
         num_questions: int,
         difficulty: Difficulty = Difficulty.MEDIUM,
     ) -> Exam:
+        exam, _ = await self.generate_with_context(subject, topics, num_questions, difficulty)
+        return exam
+
+    async def generate_with_context(
+        self,
+        subject: str,
+        topics: list[str],
+        num_questions: int,
+        difficulty: Difficulty = Difficulty.MEDIUM,
+    ) -> tuple[Exam, str]:
         if self._settings.is_offline:
-            return exam_builder.build_questions(subject, topics, num_questions, difficulty)
+            return exam_builder.build_questions(subject, topics, num_questions, difficulty), ""
 
         topic_str = ", ".join(topics) if topics else "all topics"
         query = f"Key testable concepts for {subject}: {topic_str}"
@@ -67,10 +77,12 @@ class QuestionGeneratorAgent:
             raw = _extract_json(run.text)
             questions = self._to_questions(raw, result.sources)
             if questions:
-                return Exam(exam_id=str(uuid.uuid4()), subject=subject, questions=questions)
+                exam = Exam(exam_id=str(uuid.uuid4()), subject=subject, questions=questions)
+                return exam, result.context
         except Exception:  # noqa: BLE001 - fall back to deterministic builder
             pass
-        return exam_builder.build_questions(subject, topics, num_questions, difficulty)
+        exam = exam_builder.build_questions(subject, topics, num_questions, difficulty)
+        return exam, result.context
 
     @staticmethod
     def _to_questions(raw: list[dict], sources: list[str]) -> list[Question]:
