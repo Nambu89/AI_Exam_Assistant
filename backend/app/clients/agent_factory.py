@@ -116,23 +116,13 @@ def _build_chat_client(model: str) -> Any:
                 api_version=settings.azure_openai_api_version,
                 model=model,
             )
-        from azure.identity import DefaultAzureCredential, get_bearer_token_provider
-        from openai import AsyncAzureOpenAI
-        from openai.lib.azure import API_KEY_SENTINEL
+        from azure.identity import DefaultAzureCredential
 
-        # Bypass the SDK's environment fallback without changing process-wide state.
-        azure_client = AsyncAzureOpenAI(
-            azure_endpoint=settings.azure_openai_endpoint,
-            azure_deployment=model,
-            api_version=settings.azure_openai_api_version,
-            api_key=API_KEY_SENTINEL,
-            azure_ad_token_provider=get_bearer_token_provider(
-                DefaultAzureCredential(), "https://cognitiveservices.azure.com/.default"
-            ),
-        )
         return OpenAIChatCompletionClient(
+            azure_endpoint=settings.azure_openai_endpoint,
+            api_version=settings.azure_openai_api_version,
             model=model,
-            async_client=azure_client,
+            credential=DefaultAzureCredential(),
         )
 
     if provider == ModelProvider.OPENAI:

@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import os
+import runpy
+import shutil
+from pathlib import Path
 from unittest.mock import Mock, patch
 
 import agent_framework
@@ -12,7 +15,6 @@ import httpx
 import pytest
 from azure.core.credentials import AccessToken
 from azure.identity import DefaultAzureCredential
-from openai import AsyncAzureOpenAI
 
 with patch("dotenv.load_dotenv"):
     from app.clients.agent_factory import _agent_from_client, _build_chat_client
@@ -62,6 +64,8 @@ def test_azure_openai_client(monkeypatch, provider_settings, api_key):
     monkeypatch.setenv("MODEL_PROVIDER", "azure_openai")
     if api_key is not None:
         monkeypatch.setenv("AZURE_OPENAI_API_KEY", api_key)
+    with patch("dotenv.load_dotenv"):
+        runpy.run_path(str(Path(__file__).resolve().parents[1] / "app" / "config.py"))
     credential = DefaultAzureCredential()
     with (
         patch("azure.identity.DefaultAzureCredential", return_value=credential) as credential_cls,
@@ -82,39 +86,57 @@ def test_azure_openai_client(monkeypatch, provider_settings, api_key):
             api_key="test-key",
         )
     else:
-        constructor.assert_called_once()
-        assert constructor.call_args.kwargs["model"] == "test-model"
-        assert isinstance(constructor.call_args.kwargs["async_client"], AsyncAzureOpenAI)
+        constructor.assert_called_once_with(
+            azure_endpoint="https://example.test",
+            api_version="2024-10-21",
+            model="test-model",
+            credential=credential,
+        )
     assert credential_cls.call_count == (1 if api_key != "test-key" else 0)
-    assert os.environ.get("AZURE_OPENAI_API_KEY") == api_key
+    assert os.environ.get("AZURE_OPENAI_API_KEY") == ("test-key" if api_key == "test-key" else None)
+
+
+@pytest.mark.parametrize("api_key", ["", "   ", "test-key"])
+def test_config_cleans_dotenv_key(monkeypatch, tmp_path, api_key):
+    app_dir = tmp_path / "app"
+    app_dir.mkdir()
+    shutil.copy(Path(__file__).resolve().parents[1] / "app" / "config.py", app_dir)
+    (tmp_path / ".env").write_text(f'AZURE_OPENAI_API_KEY="{api_key}"\n')
+    monkeypatch.setenv("AZURE_OPENAI_API_KEY", "placeholder")
+    monkeypatch.delenv("AZURE_OPENAI_API_KEY")
+
+    runpy.run_path(str(app_dir / "config.py"))
+
+    assert os.environ.get("AZURE_OPENAI_API_KEY") == (api_key if api_key.strip() else None)
 
 
 async def test_azure_credential_request(monkeypatch, provider_settings):
     monkeypatch.setenv("MODEL_PROVIDER", "azure_openai")
     monkeypatch.setenv("AZURE_OPENAI_API_KEY", "")
-    credential = Mock(spec=["get_token"])
-    credential.get_token.return_value = AccessToken("test-token", 4102444800)
+    with patch("dotenv.load_dotenv"):
+        runpy.run_path(str(Path(__file__).resolve().parents[1] / "app" / "config.py"))
+    class TestCredential:
+        def get_token(self, *scopes, **kwargs):
+            return AccessToken("test-token", 4102444800)
+
+    credential = TestCredential()
     requests = []
 
-    def respond(request):
+    async def respond(self, request, **kwargs):
         requests.append(request)
         return httpx.Response(
-            200, json={"id": "test", "choices": [], "created": 0, "model": "test"}
+            200, json={"id": "test", "choices": [], "created": 0, "model": "test"},
+            request=request,
         )
 
     with (
         patch("azure.identity.DefaultAzureCredential", return_value=credential),
-        patch(
-            "openai.AsyncAzureOpenAI",
-            side_effect=lambda **kwargs: AsyncAzureOpenAI(
-                **kwargs, http_client=httpx.AsyncClient(transport=httpx.MockTransport(respond))
-            ),
-        ),
+        patch.object(httpx.AsyncClient, "send", respond),
     ):
         client = _build_chat_client("test-model")
         await client.client.chat.completions.create(model="test-model", messages=[])
 
-    expected_auth = "Bearer " + credential.get_token.return_value.token
+    expected_auth = "Bearer " + credential.get_token().token
     assert requests[0].headers["authorization"] == expected_auth
     assert "api-key" not in requests[0].headers
     assert requests[0].url.path == "/openai/deployments/test-model/chat/completions"
