@@ -33,11 +33,13 @@ class ExamAgent:
         num_questions: int,
         difficulty: Difficulty = Difficulty.MEDIUM,
     ) -> Exam:
-        exam = await self._generator.generate(subject, topics, num_questions, difficulty)
+        exam, context = await self._generator.generate_with_context(
+            subject, topics, num_questions, difficulty
+        )
 
         valid: list[Question] = []
         for q in exam.questions:
-            verdict = await self._validator.validate(q)
+            verdict = await self._validator.validate(q, context=context)
             if verdict.valid:
                 valid.append(q)
 

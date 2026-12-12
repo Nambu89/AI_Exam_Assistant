@@ -17,7 +17,8 @@ VALID_ROUTES = ("tutor", "exam", "analytics")
 
 _KEYWORDS = re.compile(
     r"\b(?:(?P<exam>exams?|tests?|quiz(?:zes)?|practi[cs]e|questions)"
-    r"|(?P<analytics>progress|weak|improve|recommend|advice|statistics?|scores?|how am i))\b",
+    r"|(?P<analytics>progress|weak(?:ness(?:es)?)?|improv(?:e(?:s|d|ments?)?|ing)"
+    r"|recommend(?:s|ed|ing|ations)?|advice|statistics?|scores?|how am i))\b",
     re.IGNORECASE,
 )
 
