@@ -5,7 +5,7 @@ Why this module exists
 Research on the GA release (Agent Framework 1.11, July 2026) found that the
 public docs show two constructor surfaces living side by side during the
 post-GA stabilisation: ``chat_client.as_agent(...)`` (newest pages) and
-``ChatAgent(chat_client=...)`` (API reference). To keep the rest of the codebase
+``Agent(client=...)`` (API reference). To keep the rest of the codebase
 immune to that drift, *all* agent creation goes through :func:`make_agent`, which
 tries the newest surface first and falls back gracefully.
 
@@ -107,28 +107,28 @@ def _build_chat_client(model: str) -> Any:
         )
 
     if provider == ModelProvider.AZURE_OPENAI:
-        from agent_framework.azure import AzureOpenAIChatClient  # type: ignore
+        from agent_framework.openai import OpenAIChatCompletionClient  # type: ignore
 
-        if settings.azure_openai_api_key:
-            return AzureOpenAIChatClient(
-                endpoint=settings.azure_openai_endpoint,
+        if settings.azure_openai_api_key.strip():
+            return OpenAIChatCompletionClient(
+                azure_endpoint=settings.azure_openai_endpoint,
                 api_key=settings.azure_openai_api_key,
                 api_version=settings.azure_openai_api_version,
-                deployment_name=model,
+                model=model,
             )
         from azure.identity import DefaultAzureCredential
 
-        return AzureOpenAIChatClient(
-            endpoint=settings.azure_openai_endpoint,
+        return OpenAIChatCompletionClient(
+            azure_endpoint=settings.azure_openai_endpoint,
             api_version=settings.azure_openai_api_version,
-            deployment_name=model,
+            model=model,
             credential=DefaultAzureCredential(),
         )
 
     if provider == ModelProvider.OPENAI:
         from agent_framework.openai import OpenAIChatClient  # type: ignore
 
-        return OpenAIChatClient(api_key=settings.openai_api_key, model_id=model)
+        return OpenAIChatClient(api_key=settings.openai_api_key, model=model)
 
     raise RuntimeError(f"No chat client for provider {provider!r}")
 
@@ -144,10 +144,10 @@ def _agent_from_client(chat_client: Any, name: str, instructions: str, tools: Se
     if callable(as_agent):
         return as_agent(**kwargs)
 
-    # Fallback: explicit ChatAgent constructor (API reference surface).
-    from agent_framework import ChatAgent  # type: ignore
+    # Fallback: explicit Agent constructor (API reference surface).
+    from agent_framework import Agent  # type: ignore
 
-    return ChatAgent(chat_client=chat_client, **kwargs)
+    return Agent(client=chat_client, **kwargs)
 
 
 def make_agent(

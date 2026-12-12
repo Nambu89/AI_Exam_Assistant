@@ -16,6 +16,7 @@ so we load it explicitly here at import time.
 
 from __future__ import annotations
 
+import os
 from enum import Enum
 from functools import lru_cache
 from pathlib import Path
@@ -27,6 +28,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 # Load .env from the backend root before Settings is instantiated.
 _BACKEND_ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(_BACKEND_ROOT / ".env")
+
+# The OpenAI SDK treats a blank environment key as a credential.
+if not os.environ.get("AZURE_OPENAI_API_KEY", "").strip():
+    os.environ.pop("AZURE_OPENAI_API_KEY", None)
 
 REPO_ROOT = _BACKEND_ROOT.parent
 
